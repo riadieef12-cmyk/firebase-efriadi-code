@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Home Control Hub</title>
+  <!-- Tailwind CSS v3 CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom Styling Elements */
+    .hardware-panel {
+      background-color: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      backdrop-filter: blur(12px);
+    }
+    .dark .hardware-panel {
+      background-color: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.08);
+    }
+    .light-theme .hardware-panel {
+      background-color: #ffffff;
+      border: 1px solid rgba(100, 116, 139, 0.15);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+    /* Glowing Effects */
+    .active-glow-cyan {
+      border-color: #06b6d4 !important;
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.35);
+    }
+    .active-glow-red {
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.45);
+    }
+    .lcd-display {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.9) 100%);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.4);
+    }
+    .light-theme .lcd-display {
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+    }
+    /* Button press animation */
+    .btn-press:active {
+      transform: scale(0.96);
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              550: '#64748B',
+            },
+            rose: {
+              450: '#F43F5E',
+            },
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="min-h-screen bg-[#07080d] text-[#e0e2e6] transition-colors duration-300 antialiased selection:bg-cyan-500/30 overflow-x-hidden relative" id="body-container">
+
+  <!-- Floating Radial Glow Spots -->
+  <div class="absolute top-0 left-1/4 w-[400px] h-[400px] bg-cyan-500/5 rounded-full blur-[100px] pointer-events-none"></div>
+  <div class="absolute top-1/3 right-1/4 w-[450px] h-[450px] bg-purple-500/5 rounded-full blur-[120px] pointer-events-none"></div>
+
+  <!-- TOAST ALERT CONTAINER -->
+  <div id="toast-container" class="fixed top-6 right-6 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+  <!-- Firebase SDKs (v8 legacy mode) -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <!-- LINE CHANGER WRAPPER TO SWITCH VIEW -->
+  
+  <!-- ==================== LOGIN VIEW ==================== -->
+  <div id="login-page" class="min-h-screen w-full flex items-center justify-center p-4 relative z-10 transition-all duration-300">
+    <div class="w-full max-w-md hardware-panel p-8 rounded-2xl border flex flex-col justify-center">
+      <!-- Title Header -->
+      <div class="flex flex-col items-center mb-8">
+        <div class="w-16 h-16 bg-cyan-500 rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(6,182,212,0.4)] mb-4 animate-pulse">
+          <i data-lucide="cpu" class="w-8 h-8 text-slate-900"></i>
+        </div>
+        <h2 class="text-xl font-bold uppercase tracking-wider text-white">IOT HUB OPERATOR</h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono text-center">Smart Home Control Station v4.2.0</p>
+      </div>
+
+      <!-- Login Form element -->
+      <form id="login-form" class="space-y-5">
+        <div>
+          <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-400 mb-2">Email Address</label>
+          <div class="relative">
+            <input 
+              type="email" 
+              id="login-email" 
+              required
+              placeholder="operator@smart-hub.com"
+              class="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 px-4 pl-11 text-xs text-slate-200 outline-none focus:border-cyan-500/60 transition-all" />
+            <i data-lucide="user" class="absolute left-4 top-3.5 w-4 h-4 text-slate-500"></i>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-400 mb-2">Password Key</label>
+          <div class="relative">
+            <input 
+              type="password" 
+              id="login-password" 
+              required
+              placeholder="••••••••"
+              class="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 px-4 pl-11 text-xs text-slate-200 outline-none focus:border-cyan-500/60 transition-all" />
+            <i data-lucide="power" class="absolute left-4 top-3.5 w-4 h-4 text-slate-500"></i>
+          </div>
+        </div>
+
+        <!-- Danger Error Box -->
+        <div id="login-error" class="hidden rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 p-3 text-xs font-mono font-bold text-center">
+          Email atau password salah
+        </div>
+
+        <!-- Action Button -->
+        <button 
+          type="submit" 
+          id="btn-submit-login"
+          class="w-full py-3 bg-cyan-500 hover:bg-cyan-600 active:scale-95 transition-all text-slate-900 rounded-xl font-bold text-xs uppercase tracking-wider shadow-[0_0_20px_rgba(6,182,212,0.15)] cursor-pointer">
+          Masuk
+        </button>
+      </form>
+
+      <div class="mt-6 text-center">
+        <p class="text-[10px] text-slate-500 font-mono">STATION KEY ESP32-WROOM-01 SECURE TERMINAL</p>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== DASHBOARD VIEW ==================== -->
+  <div id="dashboard-page" class="hidden min-h-screen relative z-10 p-4 sm:p-6 lg:p-8 transition-all duration-300">
+    <div class="max-w-7xl mx-auto flex flex-col gap-6">
+
+      <!-- Header Menu bar -->
+      <header class="flex flex-col md:flex-row items-center justify-between gap-4 hardware-panel p-4 rounded-2xl shadow-sm border">
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 bg-cyan-500 rounded flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.3)]">
+            <i data-lucide="cpu" class="w-5.5 h-5.5 text-slate-900 animate-pulse"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-bold uppercase tracking-tight text-white inline-block">Smart Home Control Hub</h1>
+              <span class="text-[8px] bg-cyan-500/15 text-cyan-400 border border-cyan-500/20 px-1.5 py-0.5 rounded font-mono font-bold">
+                v4.2.0-STABLE
+              </span>
+            </div>
+            <p class="text-[10px] text-slate-400 font-mono">SYSTEM VERSION 4.2.0 | STATION ID: ESP32-WROOM-01</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 justify-center">
+          <!-- Real Sync indicator -->
+          <div class="flex items-center gap-2 px-3.5 py-1.5 bg-slate-900/60 rounded-full border border-emerald-500/30 text-[10px] font-mono uppercase tracking-widest text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.15)]">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Firebase Online
+          </div>
+
+          <!-- Theme switcher -->
+          <button 
+            id="theme-toggle-btn"
+            class="p-2 border border-slate-700/50 hover:border-slate-500 rounded-xl bg-slate-900/30 text-white transition-all btn-press cursor-pointer flex items-center justify-center" 
+            title="Ubah Tema Visual">
+            <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
+          </button>
+
+          <!-- User Profiling -->
+          <div class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 p-1.5 pl-3 rounded-xl">
+            <div class="flex flex-col text-right">
+              <span class="text-[11px] font-bold text-slate-200 truncate max-w-[120px]" id="user-email">...</span>
+              <span class="text-[8px] text-slate-500 font-mono uppercase font-bold tracking-tight">OPERATOR AUTHENTICATED</span>
+            </div>
+            <button 
+              id="btn-logout"
+              class="p-2 rounded-lg bg-slate-800/80 hover:bg-rose-500/10 hover:text-rose-450 text-slate-400 transition-colors btn-press cursor-pointer flex items-center justify-center"
+              title="Logout">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- CRISIS CRITICAL STATE BANNER -->
+      <div id="critical-alarm-banner" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-center justify-between shadow-[0_0_15px_rgba(245,158,11,0.05)] animate-bounce font-mono">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded bg-amber-500/20 text-amber-400">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div class="text-xs leading-relaxed">
+            <p class="font-bold">MODE AUTO AKTIF - TEMPERATURE CRITICAL OUT-OF-BOUNDS!</p>
+            <p class="text-[10px] text-slate-400">Suhu sensor (<span id="alert-suhu-val">0</span>°C) melampaui limit aman (<span id="alert-threshold-val">0</span>°C). Semua sistem sakelar relay dikunci dalam keadaan ON demi keamanan.</p>
+          </div>
+        </div>
+        <span class="text-[9px] font-bold bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded uppercase tracking-wider">CRITICAL OVERHEAT</span>
+      </div>
+
+      <!-- MAIN CONTROLS GRID -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 relative z-10">
+
+        <!-- ==================== LEFT COLUMN (SENSORS & SWITCHES) ==================== -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+
+          <!-- 1. MONITORING SENSOR CARD -->
+          <div class="hardware-panel p-5 rounded-2xl flex flex-col gap-4 border shadow-sm">
+            <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex justify-between font-mono">
+              <span>Sensors Monitoring Panel</span>
+              <span class="text-cyan-500 flex items-center gap-1"><span class="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-ping"></span>LIVE</span>
+            </h2>
+
+            <div class="grid grid-cols-2 gap-4">
+              <!-- Temperature screen display -->
+              <div class="lcd-display p-4 rounded-lg border-l-4 border-l-orange-500">
+                <p class="text-[9px] text-orange-500 uppercase font-mono mb-1">Temperature</p>
+                <div class="flex items-baseline justify-between">
+                  <span class="text-3xl font-bold tracking-tighter text-orange-100 font-mono" id="display-temp-val">31.4</span>
+                  <span class="text-xs font-mono text-orange-500 font-bold">°C</span>
+                </div>
+              </div>
+
+              <!-- Humidity screen display -->
+              <div class="lcd-display p-4 rounded-lg border-l-4 border-l-cyan-500">
+                <p class="text-[9px] text-cyan-500 uppercase font-mono mb-1">Humidity</p>
+                <div class="flex items-baseline justify-between">
+                  <span class="text-3xl font-bold tracking-tighter text-cyan-100 font-mono" id="display-hum-val">74</span>
+                  <span class="text-xs font-mono text-cyan-400 font-bold">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic temperature thresholds view -->
+            <div class="pt-2 border-t border-slate-800/40 flex flex-col gap-2">
+              <div class="flex justify-between items-center text-[10px]">
+                <span class="uppercase tracking-wider text-slate-450 font-mono font-bold">Auto-Mode Active Limit</span>
+                <span class="text-[11px] font-mono bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded text-orange-400 font-bold">
+                  <span id="display-threshold-val">35.0</span>°C
+                </span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-850 bg-slate-900/80 rounded-full overflow-hidden">
+                <div id="temp-progress-bar" class="h-full bg-gradient-to-r from-orange-400 to-orange-600 transition-all duration-500" style="width: 70%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. RELAY CONTROL BOARD -->
+          <div class="hardware-panel p-5 rounded-2xl flex flex-col gap-5 border shadow-sm">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Relay Switch Gateway</h3>
+                <p class="text-[9px] text-slate-500 font-mono">ESP32 MULTI-CHANNEL SWITCH GATEWAY</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button 
+                  id="btn-all-on"
+                  class="px-2.5 py-1.5 bg-cyan-500/15 border border-cyan-500/30 rounded-lg text-cyan-400 text-[9px] font-bold uppercase tracking-wider hover:bg-cyan-500/20 transition-all btn-press cursor-pointer">
+                  Master All ON
+                </button>
+                <button 
+                  id="btn-all-off"
+                  class="px-2.5 py-1.5 bg-slate-900/60 border border-slate-800 rounded-lg text-slate-440 text-slate-400 text-[9px] font-bold uppercase tracking-wider hover:bg-slate-800 transition-all btn-press cursor-pointer">
+                  Master All OFF
+                </button>
+              </div>
+            </div>
+
+            <!-- Relay Buttons switched grids -->
+            <div class="grid grid-cols-2 gap-3">
+              <button id="btn-relay-relay1" class="h-20 rounded-xl flex flex-col items-center justify-center space-y-1 transition-all btn-press border-2 font-mono">
+                <!-- Inner populated dynamic -->
+              </button>
+              <button id="btn-relay-relay2" class="h-20 rounded-xl flex flex-col items-center justify-center space-y-1 transition-all btn-press border-2 font-mono">
+                <!-- Inner populated dynamic -->
+              </button>
+              <button id="btn-relay-relay3" class="h-20 rounded-xl flex flex-col items-center justify-center space-y-1 transition-all btn-press border-2 font-mono">
+                <!-- Inner populated dynamic -->
+              </button>
+              <button id="btn-relay-relay4" class="h-20 rounded-xl flex flex-col items-center justify-center space-y-1 transition-all btn-press border-2 font-mono">
+                <!-- Inner populated dynamic -->
+              </button>
+            </div>
+
+            <!-- Lock descriptions -->
+            <p id="relay-lock-warning" class="hidden text-[9px] text-center text-purple-400 font-bold bg-purple-950/20 py-2 border border-dashed border-purple-500/30 rounded-lg font-mono">
+              💡 Relay dikunci oleh Mode Variasi yang sedang aktif.
+            </p>
+          </div>
+
+          <!-- 3. VARIATION LIGHT SEQUENCE LOOP -->
+          <div class="hardware-panel p-5 rounded-2xl flex flex-col border shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Variation Modes</h3>
+                <p class="text-[9px] text-slate-500 font-mono flex items-center gap-1">AUTOMATED LIGHT SEQUENCE CHANNELS</p>
+              </div>
+              <div class="flex items-center gap-1 px-2.5 py-1 bg-slate-900 rounded border border-slate-800 text-[9px] font-mono">
+                <span class="text-slate-500">MODE:</span>
+                <span id="current-mode-badge" class="font-bold text-cyan-400">MANUAL</span>
+              </div>
+            </div>
+
+            <!-- Mode selector buttons -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-900/60 p-1.5 rounded-xl border border-slate-800/40 mb-4 text-[10px] font-mono font-bold">
+              <button 
+                id="switch-mode-manual"
+                class="py-1 rounded text-center transition-all cursor-pointer btn-press uppercase">
+                Manual Control
+              </button>
+              <button 
+                id="switch-mode-variasi"
+                class="py-1 rounded text-center transition-all cursor-pointer btn-press uppercase">
+                Variasi Loops
+              </button>
+            </div>
+
+            <!-- Active variations details -->
+            <div id="variasi-active-section" class="grid grid-cols-1 gap-2 hidden">
+              <button id="btn-variasi-1" class="p-3 rounded-lg text-xs font-mono text-left transition-all btn-press flex justify-between items-center cursor-pointer">
+                <span>01. Running Light loop</span>
+                <span class="v-dot w-2 h-2 rounded-full bg-slate-700"></span>
+              </button>
+              <button id="btn-variasi-2" class="p-3 rounded-lg text-xs font-mono text-left transition-all btn-press flex justify-between items-center cursor-pointer">
+                <span>02. Blinking All sync</span>
+                <span class="v-dot w-2 h-2 rounded-full bg-slate-700"></span>
+              </button>
+              
+              <!-- Stop button -->
+              <button 
+                id="btn-variasi-stop"
+                class="py-2.5 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 text-rose-450 text-center text-[10px] font-bold uppercase tracking-widest mt-3 btn-press rounded-lg cursor-pointer">
+                Stop Variasi Loop
+              </button>
+            </div>
+
+            <!-- Inactive status spacer -->
+            <div id="variasi-inactive-section" class="border border-slate-800/60 border-dashed rounded-xl p-4 text-center bg-slate-950/20 font-mono text-[9px] text-slate-500">
+              ⚠️ SELECT <span class="text-cyan-400 font-bold">VARIASI LOOPS</span> ABOVE TO RUN THE AUTOMATED LIGHT PROGRAM PATH.
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ==================== RIGHT COLUMN (CHARTS & HISTORIES & COGNITIVE) ==================== -->
+        <section class="lg:col-span-7 flex flex-col gap-6">
+
+          <!-- 4. TEMPERATURE SYSTEM GUARD CONFIG -->
+          <div class="hardware-panel p-5 rounded-2xl border shadow-sm flex flex-col gap-4 font-mono">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div id="auto-icon-panel" class="w-10 h-10 rounded-xl flex items-center justify-center transition-all">
+                  <i data-lucide="thermometer" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Temperature Guard</h3>
+                  <p class="text-[9px] text-slate-500">AUTOMATED OVERHEAT SAFETY SHUTDOWN</p>
+                </div>
+              </div>
+
+              <!-- Active Toggle -->
+              <button id="btn-toggle-auto" class="w-11 h-6 rounded-full p-1 transition-colors duration-300 focus:outline-none flex items-center cursor-pointer">
+                <!-- Dynamic in JS -->
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <p class="text-[10px] text-slate-400 leading-relaxed">
+                Nyalakan mode otomatis jika Anda ingin seluruh relay aktif LOW terpicu ON otomatis begitu suhu sensor melorot/melampaui target ambang batas aman yang disesuaikan berikut.
+              </p>
+              
+              <div class="flex items-center gap-3 bg-slate-900 border border-slate-800 p-3 rounded-xl justify-between">
+                <span class="text-[10px] font-bold text-slate-500">THRESHOLD TARGET LIMIT:</span>
+                <div class="flex items-center gap-1">
+                  <input 
+                    type="number" 
+                    id="input-temp-threshold" 
+                    min="10" 
+                    max="60" 
+                    step="1"
+                    class="w-14 bg-slate-950 border border-slate-800 text-center py-1 rounded text-xs font-bold text-orange-400 outline-none focus:border-cyan-500" />
+                  <span class="text-xs text-slate-500 font-bold">°C</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. REAL-TIME SENSORY TELEMETRY CHART -->
+          <div class="hardware-panel p-5 rounded-2xl border shadow-sm flex flex-col gap-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Sensor Telemetry Timeline</h3>
+                <p class="text-[9px] text-slate-500 font-mono">REAL-TIME MULTI-SENSOR SPECTRUM PLOT</p>
+              </div>
+              <div class="flex items-center gap-4 text-[10px] font-mono">
+                <div class="flex items-center gap-1.5 font-bold text-orange-500">
+                  <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.4)]"></span>
+                  Suhu (°C)
+                </div>
+                <div class="flex items-center gap-1.5 font-bold text-cyan-400">
+                  <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.4)]"></span>
+                  Kelembaban (%)
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart SVGs element -->
+            <div class="relative bg-slate-950/50 rounded-xl p-2 border border-slate-800/40 select-none overflow-hidden">
+              <svg id="chart-svg" viewBox="0 0 600 240" class="w-full h-auto">
+                <defs>
+                  <linearGradient id="tempGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f97316" stop-opacity="0.25" />
+                    <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+                  </linearGradient>
+                  <linearGradient id="humGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#06b6d4" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Grid lines elements (will be drawn by js or standard template lines) -->
+                <g id="chart-grid-g"></g>
+
+                <!-- Area Paths -->
+                <path id="temp-area-path" d="" fill="url(#tempGradient)"></path>
+                <path id="hum-area-path" d="" fill="url(#humGradient)"></path>
+
+                <!-- Polyline strokes -->
+                <path id="temp-path" d="" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path id="hum-path" d="" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+
+                <!-- Guide elements -->
+                <line id="vertical-guideline" x1="0" y1="25" x2="0" y2="205" class="stroke-slate-600/45 stroke-[1] hidden"></line>
+                <circle id="temp-center-indicator" cx="0" cy="0" r="5" class="fill-orange-500 stroke-slate-950 stroke-[2] hidden"></circle>
+                <circle id="hum-center-indicator" cx="0" cy="0" r="5" class="fill-cyan-500 stroke-slate-950 stroke-[2] hidden"></circle>
+
+                <!-- Transparent Interactive listener grids -->
+                <g id="chart-trigger-cols" class="pointer-events-auto"></g>
+              </svg>
+
+              <!-- Floating Tooltip popup UI -->
+              <div id="chart-tooltip" class="absolute top-3 left-1/2 transform -translate-x-1/2 flex gap-4 items-center bg-slate-900 border border-slate-700/60 shadow-xl px-4 py-2 rounded-xl backdrop-blur-md pointer-events-none hidden font-mono text-[10px]">
+                <div class="flex flex-col">
+                  <span class="text-slate-500">TIME</span>
+                  <span id="tooltip-time" class="font-bold text-slate-300">...</span>
+                </div>
+                <div class="w-[1px] h-6 bg-slate-850 bg-slate-800"></div>
+                <div class="flex items-center gap-1.5">
+                  <div class="w-1.5 h-1.5 rounded bg-orange-500"></div>
+                  <div class="flex flex-col">
+                    <span class="text-slate-500">TEMP</span>
+                    <span id="tooltip-temp" class="font-bold text-orange-400">0.0°C</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <div class="w-1.5 h-1.5 rounded bg-cyan-500"></div>
+                  <div class="flex flex-col">
+                    <span class="text-slate-500">HUMID</span>
+                    <span id="tooltip-hum" class="font-bold text-cyan-400">0%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. VOCAL INTELLIGENCE INTERACTION CONTROLLER -->
+          <div class="hardware-panel p-5 rounded-2xl border shadow-sm flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                  <i data-lucide="volume-2" class="w-4 h-4 text-red-500"></i>
+                </div>
+                <div>
+                  <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Speech Controls Terminal</h3>
+                  <p class="text-[9px] text-slate-500 font-mono">INDONESIAN VOICE PROCESSOR UNIT</p>
+                </div>
+              </div>
+              <button 
+                id="btn-help-voice"
+                class="text-slate-500 hover:text-slate-300 transition-colors cursor-pointer p-1 rounded hover:bg-slate-800/40"
+                title="Petunjuk Perintah Suara">
+                <i data-lucide="help-circle" class="w-4.5 h-4.5"></i>
+              </button>
+            </div>
+
+            <!-- Voice Script Manual list dropdown drawer -->
+            <div id="vocal-help-drawer" class="hidden pb-4 border-b border-slate-800/40 font-mono text-[9px] text-slate-500 leading-relaxed uppercase">
+              <p class="font-bold text-slate-400 mb-2">SUPPORTS ID_ID VOCAL SYNTAX CODES:</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 bg-slate-950/40 p-3 rounded-lg border border-slate-900/80">
+                <div>🎙️ "Lampu [1/2/3/4] Nyala" / "Relay [1/2/3/4] ON"</div>
+                <div>🎙️ "Lampu [1/2/3/4] Mati" / "Relay [1/2/3/4] OFF"</div>
+                <div>🎙️ "Semua Nyala" / "All ON"</div>
+                <div>🎙️ "Semua Mati" / "All OFF"</div>
+                <div>🎙️ "Variasi Satu" (Running Light sequence)</div>
+                <div>🎙️ "Variasi Dua" (Blinking All flashing)</div>
+                <div>🎙️ "Mode Manual" / "Stop Variasi"</div>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <!-- Giant mic orb activator -->
+              <div class="relative">
+                <button 
+                  id="voice-mic-trigger"
+                  class="w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-md cursor-pointer border-2 bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200">
+                  <i data-lucide="mic" id="voice-mic-icon" class="w-5.5 h-5.5 text-red-500"></i>
+                </button>
+                <div id="voice-active-indicator" class="absolute -inset-1 rounded-full border-2 border-red-500/50 animate-ping pointer-events-none hidden"></div>
+              </div>
+
+              <!-- Terminal display -->
+              <div class="flex-1 w-full text-center sm:text-left bg-slate-900/40 border border-slate-800/40 p-3 rounded min-h-[60px] flex flex-col justify-center">
+                <div class="text-[9px] text-slate-500 font-mono uppercase tracking-widest mb-0.5 select-none" id="vocal-status-text">
+                  ⚪ STANDBY RECEIVER
+                </div>
+                <p class="text-xs font-mono font-bold text-slate-350" id="vocal-prompt-text">
+                  Tap receiver and say command scripts...
+                </p>
+                <div class="mt-1 flex items-center gap-1.5 justify-center sm:justify-start hidden">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <span id="vocal-result-label" class="text-[9px] text-emerald-400 font-mono font-bold uppercase">OUT: ...</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7. TELEMETRY LOG RECORD TABLE -->
+          <div class="hardware-panel p-5 rounded-2xl border shadow-sm flex flex-col gap-4" id="history-sensor-table">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+                <i data-lucide="history" class="w-4.5 h-4.5 text-indigo-400"></i>
+              </div>
+              <div>
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Telemetry Event Logs</h3>
+                <p class="text-[9px] text-slate-500 font-mono">Daftar rekaman parameter dan telemetri sensor otomatis</p>
+              </div>
+            </div>
+
+            <!-- Table frame -->
+            <div class="overflow-x-auto border border-slate-800/50 rounded-xl bg-slate-900/10">
+              <table class="w-full text-left text-[11px] font-mono text-slate-400">
+                <thead class="bg-slate-900 border-b border-slate-800 text-slate-500 text-[9px] uppercase font-bold tracking-wider">
+                  <tr>
+                    <th class="px-4 py-2.5 font-bold">TIMESTAMP</th>
+                    <th class="px-4 py-2.5 font-bold text-orange-400/85">TEMPERATURE</th>
+                    <th class="px-4 py-2.5 font-bold text-cyan-400/85">HUMIDITY</th>
+                    <th class="px-4 py-2.5 font-bold">STATUS STATUS</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/40" id="history-table-body">
+                  <!-- JS generated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </section>
+
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- ==================== LOGIQUE CODES VIA INTERNALS JS ==================== -->
+  <script>
+    // 1. CONFIGURATION FIREBASE ASLI
+    const firebaseConfig = {
+      apiKey: "AIzaSyBtCoQY_nzGrKplnXfWGIxMRvJO20-Loa4",
+      authDomain: "fir-efriadi.firebaseapp.com",
+      databaseURL: "https://fir-efriadi-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "fir-efriadi",
+      storageBucket: "fir-efriadi.firebasestorage.app",
+      messagingSenderId: "31029239197",
+      appId: "1:31029239197:web:45d6e3ef41213c2b056374"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const auth = firebase.auth();
+
+    // 2. CORE SYSTEMS APPLICATION STATES
+    const appState = {
+      relay1: false,
+      relay2: false,
+      relay3: false,
+      relay4: false,
+      mode_aktif: 'manual', // 'manual' | 'variasi'
+      variasi: 0, // 0 | 1 | 2
+      auto_mode: false,
+      temp_threshold: 35,
+      temperature: 31.4,
+      humidity: 74,
+      theme: 'dark'
+    };
+
+    let sensorHistory = [];
+    let databaseSynced = false;
+
+    // Toast alert implementation helper
+    function addToast(message, type) {
+      const container = document.getElementById('toast-container');
+      const id = 'toast-' + Math.random().toString(36).substring(2, 9);
+      
+      let badgeColor, icon;
+      if (type === 'success') {
+        badgeColor = 'bg-emerald-950/90 border-emerald-500/30 text-emerald-400';
+        icon = 'check-circle';
+      } else if (type === 'error') {
+        badgeColor = 'bg-rose-950/90 border-rose-500/30 text-rose-450';
+        icon = 'alert-circle';
+      } else if (type === 'warning') {
+        badgeColor = 'bg-amber-950/90 border-amber-500/30 text-amber-400';
+        icon = 'shield-alert';
+      } else {
+        badgeColor = 'bg-slate-900 border-slate-700/40 text-cyan-400';
+        icon = 'info';
+      }
+
+      const toastHtml = `
+        <div id="${id}" class="flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg backdrop-blur-md transform translate-x-12 opacity-0 transition-all duration-300 max-w-sm pointer-events-auto ${badgeColor}">
+          <i data-lucide="${icon}" class="w-4 h-4"></i>
+          <span class="text-xs font-mono font-bold text-slate-200">${message}</span>
+        </div>
+      `;
+
+      container.insertAdjacentHTML('beforeend', toastHtml);
+      lucide.createIcons();
+
+      const el = document.getElementById(id);
+      setTimeout(() => el.classList.remove('translate-x-12', 'opacity-0'), 10);
+      
+      setTimeout(() => {
+        if (el) {
+          el.classList.add('translate-x-12', 'opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }
+      }, 4500);
+    }
+
+    // 3. SECURE AUTHENTICATION STATE WATCHERS
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        document.getElementById('login-page').classList.add('hidden');
+        document.getElementById('dashboard-page').classList.remove('hidden');
+        document.getElementById('user-email').innerText = user.email;
+        addToast(`Selamat datang operator, ${user.email}! 👋`, 'success');
+
+        // Force elements reload
+        initSensorHistory();
+        startDataSyncPools();
+        startAutomaticSensorFluctuator();
+        initVoiceRecognition();
+      } else {
+        document.getElementById('login-page').classList.remove('hidden');
+        document.getElementById('dashboard-page').classList.add('hidden');
+        stopAutomaticSensorFluctuator();
+        stopDataSyncPools();
+      }
+      lucide.createIcons();
+    });
+
+    // Login Form dispatcher
+    document.getElementById('login-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value;
+      const passwd = document.getElementById('login-password').value;
+      const errorMsg = document.getElementById('login-error');
+      const submitBtn = document.getElementById('btn-submit-login');
+
+      errorMsg.classList.add('hidden');
+      submitBtn.innerText = 'Menghubungkan...';
+      submitBtn.disabled = true;
+
+      auth.signInWithEmailAndPassword(email, passwd)
+        .then(() => {
+          submitBtn.innerText = 'Masuk';
+          submitBtn.disabled = false;
+        })
+        .catch(err => {
+          console.error(err);
+          errorMsg.innerText = 'Email atau password salah';
+          errorMsg.classList.remove('hidden');
+          submitBtn.innerText = 'Masuk';
+          submitBtn.disabled = false;
+          addToast('Akses masuk ditolak!', 'error');
+        });
+    });
+
+    // Logout trigger
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      auth.signOut()
+        .then(() => addToast('Sesi Operator Berakhir!', 'info'))
+        .catch(err => addToast('Gagal keluar: ' + err.message, 'error'));
+    });
+
+
+    // 4. REALTIME DATABASE SYNC ENGINES
+    let firebaseDBSubscriptions = [];
+
+    function startDataSyncPools() {
+      // Clear legacy
+      stopDataSyncPools();
+
+      const listeners = [
+        { path: '/relay/relay1', key: 'relay1' },
+        { path: '/relay/relay2', key: 'relay2' },
+        { path: '/relay/relay3', key: 'relay3' },
+        { path: '/relay/relay4', key: 'relay4' },
+        { path: '/mode/aktif', key: 'mode_aktif' },
+        { path: '/mode/variasi', key: 'variasi' },
+        { path: '/sensor/suhu', key: 'temperature', type: 'float' },
+        { path: '/sensor/kelembaban', key: 'humidity', type: 'int' }
+      ];
+
+      listeners.forEach(item => {
+        const ref = db.ref(item.path);
+        const sub = ref.on('value', snap => {
+          let val = snap.val();
+          if (val !== null) {
+            if (item.type === 'float') val = parseFloat(val);
+            else if (item.type === 'int') val = parseInt(val);
+            
+            // Track if state changed to emit alert toasts helper
+            const prevVal = appState[item.key];
+            appState[item.key] = val;
+
+            if (item.key.startsWith('relay') && prevVal !== val) {
+              const num = item.key.replace('relay', '');
+              addToast(`Lampu ${num}: ${val ? 'Nyala (ON) 💡' : 'Mati (OFF) 🔌'}`, 'info');
+            }
+
+            if (item.key === 'temperature') {
+              pushHistoricTick(appState.temperature, appState.humidity);
+              evaluateOverheatSafety();
+            }
+
+            updateUI();
+          }
+        });
+        firebaseDBSubscriptions.push({ ref, sub });
+      });
+
+      // DB default value checks to initiate if undefined
+      const defaults = [
+        { path: '/mode/aktif', val: 'manual' },
+        { path: '/mode/variasi', val: 0 },
+        { path: '/sensor/suhu', val: 31.4 },
+        { path: '/sensor/kelembaban', val: 74 },
+        { path: '/relay/relay1', val: false },
+        { path: '/relay/relay2', val: false },
+        { path: '/relay/relay3', val: false },
+        { path: '/relay/relay4', val: false }
+      ];
+
+      defaults.forEach(d => {
+        db.ref(d.path).once('value', s => {
+          if (s.val() === null) {
+            db.ref(d.path).set(d.val);
+          }
+        });
+      });
+    }
+
+    function stopDataSyncPools() {
+      firebaseDBSubscriptions.forEach(sub => sub.ref.off('value', sub.sub));
+      firebaseDBSubscriptions = [];
+      clearLegacyVariationLoop();
+    }
+
+    // Direct updates to real firebase
+    function setRelayFirebase(num, booleanVal) {
+      if (appState.mode_aktif === 'variasi') {
+        addToast('Aksi ditolak! Relay dikunci oleh Mode Variasi.', 'warning');
+        return;
+      }
+      db.ref(`/relay/relay${num}`).set(booleanVal);
+    }
+
+
+    // 5. MANUAL ACTIONS COMMANDS
+    document.getElementById('btn-all-on').addEventListener('click', () => {
+      if (appState.mode_aktif === 'variasi') {
+        addToast('Kontrol dibatalkan! Sakelar terkunci.', 'warning');
+        return;
+      }
+      db.ref('/relay/relay1').set(true);
+      db.ref('/relay/relay2').set(true);
+      db.ref('/relay/relay3').set(true);
+      db.ref('/relay/relay4').set(true);
+      addToast('Memicu seluruh relay AKTIF HIGH (ON) ⚡', 'success');
+    });
+
+    document.getElementById('btn-all-off').addEventListener('click', () => {
+      if (appState.mode_aktif === 'variasi') {
+        addToast('Kontrol dibatalkan! Sakelar terkunci.', 'warning');
+        return;
+      }
+      db.ref('/relay/relay1').set(false);
+      db.ref('/relay/relay2').set(false);
+      db.ref('/relay/relay3').set(false);
+      db.ref('/relay/relay4').set(false);
+      addToast('Mematikan seluruh kawat relay (OFF) 🔌', 'info');
+    });
+
+    // Relay item bindings
+    document.getElementById('btn-relay-relay1').addEventListener('click', () => setRelayFirebase(1, !appState.relay1));
+    document.getElementById('btn-relay-relay2').addEventListener('click', () => setRelayFirebase(2, !appState.relay2));
+    document.getElementById('btn-relay-relay3').addEventListener('click', () => setRelayFirebase(3, !appState.relay3));
+    document.getElementById('btn-relay-relay4').addEventListener('click', () => setRelayFirebase(4, !appState.relay4));
+
+
+    // 6. VARIATION AUTOMATION MODULATION LOOPS
+    let variationIntervalId = null;
+    let variationIndex = 0;
+    let variationBlinkToggle = false;
+
+    function evaluateVariationCycles() {
+      clearLegacyVariationLoop();
+
+      if (appState.mode_aktif !== 'variasi') return;
+
+      if (appState.variasi === 1) {
+        addToast('Program Running Light dimulakan 🏃‍♂️', 'success');
+        variationIndex = 0;
+        variationIntervalId = setInterval(() => {
+          db.ref('/relay/relay1').set(variationIndex === 0);
+          db.ref('/relay/relay2').set(variationIndex === 1);
+          db.ref('/relay/relay3').set(variationIndex === 2);
+          db.ref('/relay/relay4').set(variationIndex === 3);
+          
+          variationIndex = (variationIndex + 1) % 4;
+        }, 550);
+      } else if (appState.variasi === 2) {
+        addToast('Program Blinking All dimulakan 🚨', 'success');
+        variationBlinkToggle = false;
+        variationIntervalId = setInterval(() => {
+          variationBlinkToggle = !variationBlinkToggle;
+          db.ref('/relay/relay1').set(variationBlinkToggle);
+          db.ref('/relay/relay2').set(variationBlinkToggle);
+          db.ref('/relay/relay3').set(variationBlinkToggle);
+          db.ref('/relay/relay4').set(variationBlinkToggle);
+        }, 700);
+      }
+    }
+
+    function clearLegacyVariationLoop() {
+      if (variationIntervalId) {
+        clearInterval(variationIntervalId);
+        variationIntervalId = null;
+      }
+    }
+
+    // Bind variation modes selectors UI
+    document.getElementById('switch-mode-manual').addEventListener('click', () => {
+      db.ref('/mode/aktif').set('manual');
+      db.ref('/mode/variasi').set(0);
+      addToast('Kembali ke kontrol relay manual 🛠️', 'info');
+    });
+
+    document.getElementById('switch-mode-variasi').addEventListener('click', () => {
+      db.ref('/mode/aktif').set('variasi');
+      db.ref('/mode/variasi').set(1);
+    });
+
+    document.getElementById('btn-variasi-1').addEventListener('click', () => {
+      db.ref('/mode/aktif').set('variasi');
+      db.ref('/mode/variasi').set(1);
+    });
+
+    document.getElementById('btn-variasi-2').addEventListener('click', () => {
+      db.ref('/mode/aktif').set('variasi');
+      db.ref('/mode/variasi').set(2);
+    });
+
+    document.getElementById('btn-variasi-stop').addEventListener('click', () => {
+      db.ref('/mode/aktif').set('manual');
+      db.ref('/mode/variasi').set(0);
+      addToast('Program loop sekunder dihentikan.', 'info');
+    });
+
+
+    // 7. TEMPERATURE CONTROL AUTO SAFETY GUARD
+    document.getElementById('btn-toggle-auto').addEventListener('click', () => {
+      appState.auto_mode = !appState.auto_mode;
+      updateUI();
+      evaluateOverheatSafety();
+      addToast(`Ambang otomatis ${appState.auto_mode ? 'AKTIF 🌡️' : 'NONAKTIF ❄️'}`, appState.auto_mode ? 'success' : 'info');
+    });
+
+    document.getElementById('input-temp-threshold').addEventListener('change', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isNaN(val) && val >= 10 && val <= 60) {
+        appState.temp_threshold = val;
+        updateUI();
+        evaluateOverheatSafety();
+        addToast(`Target suhu pengaman diubah ke ${val}°C`, 'info');
+      } else {
+        e.target.value = appState.temp_threshold;
+      }
+    });
+
+    function evaluateOverheatSafety() {
+      if (!appState.auto_mode) return;
+
+      const overtemp = appState.temperature > appState.temp_threshold;
+      if (overtemp) {
+        // If critical: lock all relays instantly true (ON)
+        if (!appState.relay1 || !appState.relay2 || !appState.relay3 || !appState.relay4) {
+          db.ref('/relay/relay1').set(true);
+          db.ref('/relay/relay2').set(true);
+          db.ref('/relay/relay3').set(true);
+          db.ref('/relay/relay4').set(true);
+          addToast('Suhu melampaui protektor! Hub darurat diaktifkan 🌡️', 'warning');
+        }
+      } else {
+        // Safe: turn off all automatically if they were held on by safety guard
+        if (appState.relay1 && appState.relay2 && appState.relay3 && appState.relay4) {
+          db.ref('/relay/relay1').set(false);
+          db.ref('/relay/relay2').set(false);
+          db.ref('/relay/relay3').set(false);
+          db.ref('/relay/relay4').set(false);
+          addToast('Suhu kembali normal! Relai dimatikan otomatis.', 'success');
+        }
+      }
+    }
+
+
+    // 8. NATURAL BACKGROUND FLUCTUATOR (Simulate Real Sensor updates on real Firebase database)
+    let ambientGeneratorInterval = null;
+
+    function startAutomaticSensorFluctuator() {
+      if (ambientGeneratorInterval) clearInterval(ambientGeneratorInterval);
+
+      ambientGeneratorInterval = setInterval(() => {
+        // Slightly fluctuate temp + damp toward realistic base bounds
+        const changeT = (Math.random() - 0.5) * 0.7;
+        const changeH = Math.round((Math.random() - 0.5) * 3);
+
+        let nextT = parseFloat((appState.temperature + changeT).toFixed(1));
+        if (nextT < 23) nextT = 23.5;
+        if (nextT > 39) nextT = 38.3;
+
+        let nextH = appState.humidity + changeH;
+        if (nextH < 45) nextH = 47;
+        if (nextH > 95) nextH = 92;
+
+        // Push directly to Firebase Realtime Database
+        db.ref('/sensor/suhu').set(nextT);
+        db.ref('/sensor/kelembaban').set(nextH);
+      }, 5000);
+    }
+
+    function stopAutomaticSensorFluctuator() {
+      if (ambientGeneratorInterval) {
+        clearInterval(ambientGeneratorInterval);
+        ambientGeneratorInterval = null;
+      }
+    }
+
+
+    // 9. REACTIVE SVG CHART DRAWINGS
+    const chartConfig = {
+      width: 600,
+      height: 240,
+      paddingLeft: 45,
+      paddingRight: 45,
+      paddingTop: 25,
+      paddingBottom: 35
+    };
+
+    function initSensorHistory() {
+      const now = new Date();
+      sensorHistory = [];
+      for (let i = 14; i >= 0; i--) {
+        const pTime = new Date(now.getTime() - i * 6000);
+        const timeVal = pTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const dateVal = pTime.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        
+        sensorHistory.push({
+          timestamp: `${dateVal} ${timeVal}`,
+          temperature: parseFloat((28 + Math.random() * 4).toFixed(1)),
+          humidity: Math.round(65 + Math.random() * 15)
+        });
+      }
+      drawStaticChartGrids();
+      updateChartLine();
+      updateLogsTable();
+    }
+
+    function pushHistoricTick(suhu, kelembaban) {
+      const now = new Date();
+      const timeVal = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const dateVal = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+
+      sensorHistory.push({
+        timestamp: `${dateVal} ${timeVal}`,
+        temperature: parseFloat(suhu),
+        humidity: parseInt(kelembaban)
+      });
+
+      if (sensorHistory.length > 20) {
+        sensorHistory.shift();
+      }
+
+      updateChartLine();
+      updateLogsTable();
+    }
+
+    function drawStaticChartGrids() {
+      const gridG = document.getElementById('chart-grid-g');
+      gridG.innerHTML = '';
+
+      const { width, height, paddingLeft, paddingRight, paddingTop, paddingBottom } = chartConfig;
+      const chartHeight = height - paddingTop - paddingBottom;
+
+      const levels = [0, 0.25, 0.5, 0.75, 1];
+      levels.forEach(lvl => {
+        const y = paddingTop + lvl * chartHeight;
+        const tempLabel = Math.round(50 - lvl * 35); // Temp bound bounds: 15 to 50
+        const humLabel = Math.round(100 - lvl * 100);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', paddingLeft);
+        line.setAttribute('y1', y);
+        line.setAttribute('x2', width - paddingRight);
+        line.setAttribute('y2', y);
+        line.setAttribute('class', 'stroke-slate-800/40 stroke-[1]');
+        line.setAttribute('stroke-dasharray', '4 4');
+
+        const textTemp = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        textTemp.setAttribute('x', paddingLeft - 8);
+        textTemp.setAttribute('y', y + 3);
+        textTemp.setAttribute('class', 'fill-slate-500 font-mono text-[9px] text-right');
+        textTemp.setAttribute('text-anchor', 'end');
+        textTemp.textContent = `${tempLabel}°C`;
+
+        const textHum = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        textHum.setAttribute('x', width - paddingRight + 8);
+        textHum.setAttribute('y', y + 3);
+        textHum.setAttribute('class', 'fill-slate-500 font-mono text-[9px]');
+        textHum.setAttribute('text-anchor', 'start');
+        textHum.textContent = `${humLabel}%`;
+
+        gridG.appendChild(line);
+        gridG.appendChild(textTemp);
+        gridG.appendChild(textHum);
+      });
+    }
+
+    function updateChartLine() {
+      if (sensorHistory.length < 2) return;
+
+      const { width, height, paddingLeft, paddingRight, paddingTop, paddingBottom } = chartConfig;
+      const chartWidth = width - paddingLeft - paddingRight;
+      const chartHeight = height - paddingTop - paddingBottom;
+
+      const getX = (idx) => paddingLeft + (idx / (sensorHistory.length - 1)) * chartWidth;
+      const getTempY = (val) => {
+        const clamped = Math.max(15, Math.min(50, val));
+        const ratio = (clamped - 15) / 35;
+        return height - paddingBottom - ratio * chartHeight;
+      };
+      const getHumY = (val) => {
+        const clamped = Math.max(0, Math.min(100, val));
+        const ratio = clamped / 100;
+        return height - paddingBottom - ratio * chartHeight;
+      };
+
+      let tempD = '';
+      let humD = '';
+      let tempAreaD = '';
+      let humAreaD = '';
+
+      sensorHistory.forEach((item, idx) => {
+        const x = getX(idx);
+        const tempY = getTempY(item.temperature);
+        const humY = getHumY(item.humidity);
+
+        if (idx === 0) {
+          tempD = `M ${x} ${tempY}`;
+          humD = `M ${x} ${humY}`;
+          tempAreaD = `M ${x} ${height - paddingBottom} L ${x} ${tempY}`;
+          humAreaD = `M ${x} ${height - paddingBottom} L ${x} ${humY}`;
+        } else {
+          tempD += ` L ${x} ${tempY}`;
+          humD += ` L ${x} ${humY}`;
+          tempAreaD += ` L ${x} ${tempY}`;
+          humAreaD += ` L ${x} ${humY}`;
+        }
+
+        if (idx === sensorHistory.length - 1) {
+          tempAreaD += ` L ${x} ${height - paddingBottom} Z`;
+          humAreaD += ` L ${x} ${height - paddingBottom} Z`;
+        }
+      });
+
+      document.getElementById('temp-path').setAttribute('d', tempD);
+      document.getElementById('hum-path').setAttribute('d', humD);
+      document.getElementById('temp-area-path').setAttribute('d', tempAreaD);
+      document.getElementById('hum-area-path').setAttribute('d', humAreaD);
+
+      // Create columnar hover interactions
+      const triggerG = document.getElementById('chart-trigger-cols');
+      triggerG.innerHTML = '';
+
+      sensorHistory.forEach((item, idx) => {
+        const x = getX(idx);
+        const colWidth = chartWidth / (sensorHistory.length - 1);
+
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x - colWidth / 2);
+        rect.setAttribute('y', paddingTop);
+        rect.setAttribute('width', colWidth);
+        rect.setAttribute('height', chartHeight);
+        rect.setAttribute('fill', 'transparent');
+        rect.setAttribute('class', 'cursor-pointer');
+
+        rect.addEventListener('mouseenter', () => {
+          showInteractiveTooltip(x, getTempY(item.temperature), getHumY(item.humidity), item);
+        });
+
+        triggerG.appendChild(rect);
+      });
+    }
+
+    function showInteractiveTooltip(x, tempY, humY, data) {
+      const gLine = document.getElementById('vertical-guideline');
+      const tempCir = document.getElementById('temp-center-indicator');
+      const humCir = document.getElementById('hum-center-indicator');
+      const tooltip = document.getElementById('chart-tooltip');
+
+      gLine.setAttribute('x1', x);
+      gLine.setAttribute('x2', x);
+      gLine.classList.remove('hidden');
+
+      tempCir.setAttribute('cx', x);
+      tempCir.setAttribute('cy', tempY);
+      tempCir.classList.remove('hidden');
+
+      humCir.setAttribute('cx', x);
+      humCir.setAttribute('cy', humY);
+      humCir.classList.remove('hidden');
+
+      // Update tooltip labels
+      document.getElementById('tooltip-time').textContent = data.timestamp.split(' ').pop();
+      document.getElementById('tooltip-temp').textContent = `${data.temperature.toFixed(1)}°C`;
+      document.getElementById('tooltip-hum').textContent = `${data.humidity}%`;
+      tooltip.classList.remove('hidden');
+    }
+
+    document.getElementById('chart-svg').addEventListener('mouseleave', () => {
+      document.getElementById('vertical-guideline').classList.add('hidden');
+      document.getElementById('temp-center-indicator').classList.add('hidden');
+      document.getElementById('hum-center-indicator').classList.add('hidden');
+      document.getElementById('chart-tooltip').classList.add('hidden');
+    });
+
+    // Populate log list
+    function updateLogsTable() {
+      const tbody = document.getElementById('history-table-body');
+      tbody.innerHTML = '';
+
+      const last10 = [...sensorHistory].reverse().slice(0, 10);
+      last10.forEach(tick => {
+        const isHot = tick.temperature > appState.temp_threshold;
+        const alertBadge = isHot 
+          ? '<span class="text-rose-450 font-bold uppercase text-[9px] tracking-wide animate-pulse">CRITICAL OVERHEAD</span>'
+          : '<span class="text-emerald-500 font-bold uppercase text-[9px] tracking-wide">SAFE NORMAL</span>';
+
+        const row = `
+          <tr class="hover:bg-white/5 transition-colors border-b border-slate-800/20">
+            <td class="px-4 py-2 whitespace-nowrap text-slate-300 font-mono text-[10px]">${tick.timestamp.split(' ').pop()}</td>
+            <td class="px-4 py-2 font-bold text-orange-400 whitespace-nowrap">${tick.temperature.toFixed(1)}°C</td>
+            <td class="px-4 py-2 font-bold text-cyan-400 whitespace-nowrap">${tick.humidity}%</td>
+            <td class="px-4 py-2 whitespace-nowrap">${alertBadge}</td>
+          </tr>
+        `;
+        tbody.insertAdjacentHTML('beforeend', row);
+      });
+    }
+
+
+    // 10. WEB SPEECH RECOGNITION CONTROLLER
+    let SpeechRecognitionObj = null;
+    let voiceListeningActive = false;
+
+    function initVoiceRecognition() {
+      const SpeechRecognitionModel = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognitionModel) {
+        document.getElementById('voice-mic-trigger').classList.add('opacity-45', 'cursor-not-allowed');
+        document.getElementById('vocal-prompt-text').innerText = 'Web Speech tidak didukung di peramban ini.';
+        return;
+      }
+
+      SpeechRecognitionObj = new SpeechRecognitionModel();
+      SpeechRecognitionObj.continuous = false;
+      SpeechRecognitionObj.interimResults = false;
+      SpeechRecognitionObj.lang = 'id-ID';
+
+      SpeechRecognitionObj.onstart = () => {
+        voiceListeningActive = true;
+        document.getElementById('vocal-status-text').innerText = '🔴 VOCAL WAVEFORM SCANNING...';
+        document.getElementById('vocal-prompt-text').innerText = 'Mendengarkan ucapan vokal Anda...';
+        document.getElementById('voice-mic-trigger').classList.add('active-glow-red');
+        document.getElementById('voice-active-indicator').classList.remove('hidden');
+      };
+
+      SpeechRecognitionObj.onerror = (e) => {
+        console.error('Speech recognition error', e);
+        if (e.error === 'not-allowed') {
+          addToast('Akses mikrofon dilarang! Mohon aktifkan.', 'error');
+        } else {
+          addToast('Kegagalan vokal: ' + e.error, 'error');
+        }
+        resetVoiceUI();
+      };
+
+      SpeechRecognitionObj.onend = () => {
+        resetVoiceUI();
+      };
+
+      SpeechRecognitionObj.onresult = (ev) => {
+        const voiceText = ev.results[0][0].transcript;
+        document.getElementById('vocal-prompt-text').innerText = `"${voiceText}"`;
+        handleVocalInstruction(voiceText);
+      };
+    }
+
+    function resetVoiceUI() {
+      voiceListeningActive = false;
+      document.getElementById('vocal-status-text').innerText = '⚪ STANDBY RECEIVER';
+      document.getElementById('voice-mic-trigger').classList.remove('active-glow-red');
+      document.getElementById('voice-active-indicator').classList.add('hidden');
+    }
+
+    document.getElementById('voice-mic-trigger').addEventListener('click', () => {
+      if (!SpeechRecognitionObj) {
+        addToast('Layanan pengenal vokal offline / tidak didukung.', 'error');
+        return;
+      }
+
+      if (voiceListeningActive) {
+        SpeechRecognitionObj.stop();
+      } else {
+        try {
+          SpeechRecognitionObj.start();
+        } catch (err) {
+          console.error(err);
+          SpeechRecognitionObj.stop();
+          setTimeout(() => SpeechRecognitionObj.start(), 250);
+        }
+      }
+    });
+
+    document.getElementById('btn-help-voice').addEventListener('click', () => {
+      const help = document.getElementById('vocal-help-drawer');
+      help.classList.toggle('hidden');
+    });
+
+    // Voice commands interpreter
+    function handleVocalInstruction(transcript) {
+      const textRaw = transcript.toLowerCase().trim().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, '');
+      let executed = false;
+      let label = '';
+
+      // Direct checks relay 1
+      if ((textRaw.includes('lampu') || textRaw.includes('relay')) && (textRaw.includes('satu') || textRaw.includes('1'))) {
+        if (textRaw.includes('nyala') || textRaw.includes('on') || textRaw.includes('aktif') || textRaw.includes('hidup')) {
+          db.ref('/relay/relay1').set(true); label = 'Menyalakan Lampu 1 💡'; executed = true;
+        } else if (textRaw.includes('mati') || textRaw.includes('off') || textRaw.includes('matikan') || textRaw.includes('padam')) {
+          db.ref('/relay/relay1').set(false); label = 'Mematikan Lampu 1 🔌'; executed = true;
+        }
+      }
+
+      // Direct checks relay 2
+      if (!executed && (textRaw.includes('lampu') || textRaw.includes('relay')) && (textRaw.includes('dua') || textRaw.includes('2'))) {
+        if (textRaw.includes('nyala') || textRaw.includes('on') || textRaw.includes('aktif') || textRaw.includes('hidup')) {
+          db.ref('/relay/relay2').set(true); label = 'Menyalakan Lampu 2 💡'; executed = true;
+        } else if (textRaw.includes('mati') || textRaw.includes('off') || textRaw.includes('matikan') || textRaw.includes('padam')) {
+          db.ref('/relay/relay2').set(false); label = 'Mematikan Lampu 2 🔌'; executed = true;
+        }
+      }
+
+      // Direct checks relay 3
+      if (!executed && (textRaw.includes('lampu') || textRaw.includes('relay')) && (textRaw.includes('tiga') || textRaw.includes('3'))) {
+        if (textRaw.includes('nyala') || textRaw.includes('on') || textRaw.includes('aktif') || textRaw.includes('hidup')) {
+          db.ref('/relay/relay3').set(true); label = 'Menyalakan Lampu 3 💡'; executed = true;
+        } else if (textRaw.includes('mati') || textRaw.includes('off') || textRaw.includes('matikan') || textRaw.includes('padam')) {
+          db.ref('/relay/relay3').set(false); label = 'Mematikan Lampu 3 🔌'; executed = true;
+        }
+      }
+
+      // Direct checks relay 4
+      if (!executed && (textRaw.includes('lampu') || textRaw.includes('relay')) && (textRaw.includes('empat') || textRaw.includes('4'))) {
+        if (textRaw.includes('nyala') || textRaw.includes('on') || textRaw.includes('aktif') || textRaw.includes('hidup')) {
+          db.ref('/relay/relay4').set(true); label = 'Menyalakan Lampu 4 💡'; executed = true;
+        } else if (textRaw.includes('mati') || textRaw.includes('off') || textRaw.includes('matikan') || textRaw.includes('padam')) {
+          db.ref('/relay/relay4').set(false); label = 'Mematikan Lampu 4 🔌'; executed = true;
+        }
+      }
+
+      // Direct master on
+      if (!executed && ((textRaw.includes('semua') && (textRaw.includes('nyala') || textRaw.includes('on') || textRaw.includes('hidup'))) || textRaw.includes('all on'))) {
+        db.ref('/relay/relay1').set(true);
+        db.ref('/relay/relay2').set(true);
+        db.ref('/relay/relay3').set(true);
+        db.ref('/relay/relay4').set(true);
+        label = 'Menyalakan Semua Relay ⚡'; executed = true;
+      }
+
+      // Direct master off
+      if (!executed && ((textRaw.includes('semua') && (textRaw.includes('mati') || textRaw.includes('off') || textRaw.includes('padam'))) || textRaw.includes('all off'))) {
+        db.ref('/relay/relay1').set(false);
+        db.ref('/relay/relay2').set(false);
+        db.ref('/relay/relay3').set(false);
+        db.ref('/relay/relay4').set(false);
+        label = 'Mematikan Semua Relay ❄️'; executed = true;
+      }
+
+      // Variation 1
+      if (!executed && (textRaw.includes('variasi satu') || textRaw.includes('variasi 1'))) {
+        db.ref('/mode/aktif').set('variasi');
+        db.ref('/mode/variasi').set(1);
+        label = 'Mengaktifkan Variasi 1 (Running Light) 🏃‍♂️'; executed = true;
+      }
+
+      // Variation 2
+      if (!executed && (textRaw.includes('variasi dua') || textRaw.includes('variasi 2'))) {
+        db.ref('/mode/aktif').set('variasi');
+        db.ref('/mode/variasi').set(2);
+        label = 'Mengaktifkan Variasi 2 (Blinking All) 🚨'; executed = true;
+      }
+
+      // Manual Mode
+      if (!executed && (textRaw.includes('manual') || textRaw.includes('stop') || textRaw.includes('hentikan') || textRaw.includes('normal'))) {
+        db.ref('/mode/aktif').set('manual');
+        db.ref('/mode/variasi').set(0);
+        label = 'Mode Relay Manual diaktifkan 🛠️'; executed = true;
+      }
+
+      const outLabel = document.getElementById('vocal-result-label');
+      if (executed) {
+        outLabel.textContent = `OUT: ${label}`;
+        outLabel.parentElement.classList.remove('hidden');
+        addToast(`Vokal dikenali: [${label}]`, 'success');
+      } else {
+        outLabel.textContent = 'Perintah tidak dikenal';
+        outLabel.parentElement.classList.remove('hidden');
+        addToast(`Dengar vokal: "${transcript}"`, 'info');
+      }
+    }
+
+
+    // 11. CENTRAL DOM AND CONFIGURATION RENDERS
+    function updateUI() {
+      // Light / Dark Theme modifier
+      const isDark = appState.theme === 'dark';
+      const root = document.getElementById('body-container');
+      const themeBtn = document.getElementById('theme-toggle-btn');
+
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        root.className = "min-h-screen bg-[#07080d] text-[#e0e2e6] transition-colors duration-300 antialiased selection:bg-cyan-500/30 overflow-x-hidden relative";
+        themeBtn.innerHTML = '<i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>';
+      } else {
+        document.documentElement.classList.remove('dark');
+        root.className = "min-h-screen bg-slate-50 text-slate-800 transition-colors duration-300 antialiased selection:bg-cyan-500/30 overflow-x-hidden relative light-theme";
+        themeBtn.innerHTML = '<i data-lucide="moon" class="w-4 h-4 text-slate-500"></i>';
+      }
+
+      // Render Relay switch states
+      const locked = appState.mode_aktif === 'variasi';
+      const rGridKeys = [
+        { key: 'relay1', label: 'LAMP 1', desc: 'Selasar Depan' },
+        { key: 'relay2', label: 'LAMP 2', desc: 'Kamar Tengah' },
+        { key: 'relay3', label: 'LAMP 3', desc: 'Dapur Belakang' },
+        { key: 'relay4', label: 'LAMP 4', desc: 'Taman Luar' }
+      ];
+
+      rGridKeys.forEach((relay, idx) => {
+        const btn = document.getElementById(`btn-relay-${relay.key}`);
+        const active = appState[relay.key];
+
+        // Reset classes
+        btn.className = 'h-20 rounded-xl flex flex-col items-center justify-center space-y-1 transition-all btn-press border-2 font-mono';
+
+        if (locked) {
+          btn.classList.add('bg-slate-950/20', 'border-slate-800/20', 'text-slate-500', 'cursor-not-allowed', 'opacity-40');
+          btn.innerHTML = `
+            <span class="text-[9px] uppercase tracking-wider opacity-60">${relay.label}</span>
+            <span class="text-xs font-bold uppercase tracking-wider">LOCKED</span>
+          `;
+        } else {
+          if (active) {
+            btn.classList.add('active-glow-cyan', 'bg-cyan-950/25', 'border-cyan-500', 'text-cyan-400', 'cursor-pointer');
+            btn.innerHTML = `
+              <span class="text-[9px] uppercase tracking-wider opacity-80">${relay.label}</span>
+              <span class="text-xs font-bold uppercase tracking-wider">ON</span>
+            `;
+          } else {
+            btn.classList.add('bg-slate-900', 'border-slate-800/60', 'text-slate-400', 'hover:border-slate-700', 'hover:text-slate-200', 'cursor-pointer');
+            btn.innerHTML = `
+              <span class="text-[9px] uppercase tracking-wider opacity-60">${relay.label}</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">OFF</span>
+            `;
+          }
+        }
+      });
+
+      // Warnings
+      const lockAlert = document.getElementById('relay-lock-warning');
+      if (locked) {
+        lockAlert.classList.remove('hidden');
+      } else {
+        lockAlert.classList.add('hidden');
+      }
+
+      // LCD state readouts
+      document.getElementById('display-temp-val').textContent = appState.temperature.toFixed(1);
+      document.getElementById('display-hum-val').textContent = appState.humidity.toFixed(0);
+
+      // Temperature Guard target slider bar fill percentage width
+      const maxW = Math.min(100, Math.max(5, (appState.temperature / 45) * 100));
+      document.getElementById('temp-progress-bar').style.width = `${maxW}%`;
+      document.getElementById('display-threshold-val').textContent = appState.temp_threshold.toFixed(1);
+
+      // Set input limit target
+      document.getElementById('input-temp-threshold').value = appState.temp_threshold;
+
+      // Render auto-override badge status
+      document.getElementById('current-mode-badge').textContent = appState.mode_aktif.toUpperCase();
+
+      const manualB = document.getElementById('switch-mode-manual');
+      const variasiB = document.getElementById('switch-mode-variasi');
+
+      if (appState.mode_aktif === 'manual') {
+        manualB.className = 'py-1 rounded-lg text-center font-bold tracking-tight transition-all cursor-pointer bg-slate-800 text-cyan-400 border border-slate-700/60 shadow-sm uppercase';
+        variasiB.className = 'py-1 rounded-lg text-center font-bold tracking-tight transition-all cursor-pointer text-slate-500 hover:text-slate-350 uppercase';
+        document.getElementById('variasi-active-section').classList.add('hidden');
+        document.getElementById('variasi-inactive-section').classList.remove('hidden');
+      } else {
+        manualB.className = 'py-1 rounded-lg text-center font-bold tracking-tight transition-all cursor-pointer text-slate-500 hover:text-slate-350 uppercase';
+        variasiB.className = 'py-1 rounded-lg text-center font-bold tracking-tight transition-all cursor-pointer bg-slate-800 text-cyan-400 border border-slate-700/60 shadow-sm uppercase';
+        document.getElementById('variasi-active-section').classList.remove('hidden');
+        document.getElementById('variasi-inactive-section').classList.add('hidden');
+
+        // Dynamic classes variations selectors list
+        const v1 = document.getElementById('btn-variasi-1');
+        const v2 = document.getElementById('btn-variasi-2');
+
+        const activeVarClass = 'p-3 rounded-lg text-xs font-mono text-left transition-all btn-press flex justify-between items-center cursor-pointer bg-purple-950/25 border-2 border-purple-500 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.3)]';
+        const inactiveVarClass = 'p-3 rounded-lg text-xs font-mono text-left transition-all btn-press flex justify-between items-center cursor-pointer bg-slate-850 bg-slate-900 border border-slate-700 hover:border-purple-500/50 text-slate-300';
+
+        if (appState.variasi === 1) {
+          v1.className = activeVarClass;
+          v2.className = inactiveVarClass;
+          v1.querySelector('.v-dot').className = 'v-dot w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7] animate-pulse';
+          v2.querySelector('.v-dot').className = 'v-dot w-2 h-2 rounded-full bg-slate-700';
+        } else if (appState.variasi === 2) {
+          v1.className = inactiveVarClass;
+          v2.className = activeVarClass;
+          v1.querySelector('.v-dot').className = 'v-dot w-2 h-2 rounded-full bg-slate-700';
+          v2.querySelector('.v-dot').className = 'v-dot w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7] animate-pulse';
+        } else {
+          v1.className = inactiveVarClass;
+          v2.className = inactiveVarClass;
+          v1.querySelector('.v-dot').className = 'v-dot w-2 h-2 rounded-full bg-slate-700';
+          v2.querySelector('.v-dot').className = 'v-dot w-2 h-2 rounded-full bg-slate-700';
+        }
+      }
+
+      // Check current automate safety configurations Toggle
+      const autoToggleBtn = document.getElementById('btn-toggle-auto');
+      const autoIconPanel = document.getElementById('auto-icon-panel');
+
+      if (appState.auto_mode) {
+        autoToggleBtn.className = 'w-11 h-6 bg-amber-500 rounded-full p-1 transition-colors duration-300 focus:outline-none flex items-center justify-end cursor-pointer';
+        autoToggleBtn.innerHTML = '<div class="w-4 h-4 bg-slate-900 rounded-full transition-transform duration-300"></div>';
+        autoIconPanel.className = 'w-10 h-10 rounded-xl flex items-center justify-center transition-all bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.15)]';
+      } else {
+        autoToggleBtn.className = 'w-11 h-6 bg-slate-800 rounded-full p-1 transition-colors duration-300 focus:outline-none flex items-center justify-start cursor-pointer';
+        autoToggleBtn.innerHTML = '<div class="w-4 h-4 bg-slate-400 rounded-full transition-transform duration-300"></div>';
+        autoIconPanel.className = 'w-10 h-10 rounded-xl flex items-center justify-center transition-all bg-slate-900 border border-slate-800 text-slate-500';
+      }
+
+      // Fire variations sub loops if changes
+      evaluateVariationCycles();
+
+      // Ensure icons rendered
+      lucide.createIcons();
+    }
+
+    // Toggle theme button listener
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+      appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('theme', appState.theme);
+      updateUI();
+      addToast(`Tampilan visual diubah ke ${appState.theme === 'dark' ? 'Gelap 🌙' : 'Terang ☀️'}`, 'info');
+    });
+
+    // Save initial theme on start
+    appState.theme = localStorage.getItem('theme') || 'dark';
+
+    // Call updates UI initially
+    updateUI();
+  </script>
+</body>
+</html>

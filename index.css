@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  --glow-cyan: 0 0 15px rgba(34, 211, 238, 0.4);
+  --glow-red: 0 0 15px rgba(239, 68, 68, 0.4);
+}
+
+.hardware-panel {
+  background: rgba(21, 23, 30, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05) !important;
+}
+
+.lcd-display {
+  background: #0F172A !important;
+  border: 2px solid #1E293B !important;
+  font-family: 'Courier New', monospace !important;
+}
+
+.active-glow-cyan {
+  box-shadow: var(--glow-cyan) !important;
+  border-color: #22d3ee !important;
+  color: #22d3ee !important;
+}
+
+.active-glow-red {
+  box-shadow: var(--glow-red) !important;
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+}
+
+.btn-press:active {
+  transform: translateY(1px);
+}
